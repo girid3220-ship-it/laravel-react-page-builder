@@ -52,6 +52,55 @@ interface StorefrontConfig {
 }
 
 const TOKEN_KEY = "pagecraft_token";
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
+
+const DEMO_PAGE: StorefrontConfig = {
+  id: 1,
+  slug: "home",
+  seo_title: "Wentocart — Enterprise Laravel & React E-Commerce Engine",
+  seo_description: "Configure banners, section ordering, and SEO tags dynamically through Laravel JSON Config API.",
+  seo_keywords: "laravel cms, react storefront, prestashop connector, ecommerce",
+  hero_badge: "SUMMER RELEASE 2026",
+  hero_title: "Launch High-Converting Storefronts in Seconds",
+  hero_subtitle: "Dynamically adjust banners, promo strips, block sequence, and SEO metadata without redeploying frontend code.",
+  hero_cta_text: "Explore Modules",
+  hero_cta_url: "https://wentocart.com",
+  hero_accent: "#10b981",
+  updated_at: new Date().toISOString(),
+  sections: [
+    { id: "hero", type: "hero", label: "Hero Banner", visible: true },
+    {
+      id: "promo",
+      type: "promo",
+      label: "Promo Banner Strip",
+      visible: true,
+      heading: "Flat 25% Off PrestaShop + Odoo Integration Bundle",
+      subtext: "Valid through this Friday on annual developer licenses.",
+      code: "WENTO25",
+    },
+    {
+      id: "features",
+      type: "features",
+      label: "Feature Highlights",
+      visible: true,
+      items: [
+        { title: "JSON Schema Driven", desc: "Every section reads cleanly from Laravel JSON config APIs." },
+        { title: "Zero-Downtime Edits", desc: "Reorder blocks or toggle seasonal promos immediately." },
+        { title: "Dynamic SEO Tags", desc: "Publish meta titles, descriptions, and OG fields in one click." },
+      ],
+    },
+    {
+      id: "testimonials",
+      type: "testimonials",
+      label: "Customer Reviews",
+      visible: true,
+      items: [
+        { author: "Aarav Mehta", role: "VP Commerce", quote: "Our marketing team updates launch banners in 30 seconds now." },
+        { author: "Sofia Lind", role: "Store Owner", quote: "Cleanest Laravel + React headless storefront builder we tried." },
+      ],
+    },
+  ],
+};
 
 async function apiJson<T>(
   path: string,
@@ -69,7 +118,9 @@ async function apiJson<T>(
 }
 
 export default function App() {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
+  const [token, setToken] = useState<string | null>(() =>
+    DEMO_MODE ? "demo-admin-session" : localStorage.getItem(TOKEN_KEY)
+  );
   const [email, setEmail] = useState("admin@pagecraft.dev");
   const [password, setPassword] = useState("password123");
   const [viewMode, setViewMode] = useState<"studio" | "storefront">("studio");
@@ -86,6 +137,11 @@ export default function App() {
   }, [toast]);
 
   const loadStorefront = useCallback(async () => {
+    if (DEMO_MODE) {
+      const saved = localStorage.getItem("pagecraft_demo_page");
+      setPage(saved ? (JSON.parse(saved) as StorefrontConfig) : DEMO_PAGE);
+      return;
+    }
     const res = await apiJson<{ page: StorefrontConfig }>("/storefront");
     setPage(res.page);
   }, []);
@@ -151,6 +207,13 @@ export default function App() {
     if (!page || !token) return;
     setSaving(true);
     try {
+      if (DEMO_MODE) {
+        const updated = { ...page, updated_at: new Date().toISOString() };
+        localStorage.setItem("pagecraft_demo_page", JSON.stringify(updated));
+        setPage(updated);
+        notify(true, "Storefront banner, section order, and SEO meta saved in live preview.");
+        return;
+      }
       const res = await apiJson<{ page: StorefrontConfig; message: string }>(
         "/admin/storefront",
         { method: "PUT", body: JSON.stringify(page) },
